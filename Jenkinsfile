@@ -11,6 +11,9 @@ pipeline{
         IMAGE_NAME = "course-catalog"
         IMAGE_TAG = "0.${BUILD_NUMBER}"
         SONAR_HOST_URL = "http://192.168.88.20:9000/"
+        REGISTRY = '192.168.88.20:8082'
+        IMAGE = "${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
+        TRIVY_VERSION = "0.75.0"
     }
 
     stages{
@@ -64,6 +67,24 @@ pipeline{
           waitForQualityGate abortPipeline: false
         }
       }
+    }
+    stage('Build') {
+        steps{
+            sh 'docker build --build-arg APP_VERSION=${IMAGE_TAG} -t ${IMAGE} .'
+        }
+
+    }
+    stage('Trivy'){
+        steps{
+            sh '''
+              docker run --rm \
+                -v /var/run/docker.sock:/var/run/docker.sock \
+                -v trivy-cache:/root/.cache/trivy \
+                aquasec/trivy:${TRIVY_VERSION} image \
+                --severity CRITICAL --ignore-unfixed \
+                --timeout 30m ${IMAGE}
+            '''
+        }
     }
     }
 }
