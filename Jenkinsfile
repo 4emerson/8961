@@ -86,5 +86,32 @@ pipeline{
             '''
         }
     }
+    stage('Push'){
+        steps{
+            withCredentials([usernamePassword(credentialsId: 'ci_docker', usernameVariable: 'NEXUS_USER', passwordVariable: 'NEXUS_PASSWORD')]){
+                sh '''
+                    echo ${NEXUS_PASSWORD} | docker login ${REGISTRY} -u ${NEXUS_USER} --password-stdin
+                    docker push ${IMAGE}
+
+                '''
+            }
+        }
     }
+
+
+    }
+
+    post{
+        success{
+            echo "Imagem ${IMAGE} criada e publicada!"
+        }
+        failure{
+            echo "Falha na pipeline!"
+        }
+        cleanup{
+            sh 'docker logout ${REGISTRY} || true'
+            sh 'docker rm -f ${IMAGE_NAME}:${IMAGE_TAG} || true'
+        }
+    }
+
 }
